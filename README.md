@@ -30,9 +30,9 @@ flowchart LR
 A few things that took some thought:
 
 - **Glass and text never drift apart.** A fixed canvas always lags one frame behind the scroll. This one sits inside the page, taller than the screen, and is moved along with it.
-- **A pane can be seen through another pane.** Each one gets a fresh copy of what is behind it before it is drawn.
+- **A pane can be seen through another pane.** The glass looks at a copy of what is behind it. Panes side by side share one copy, and a pane in front of another gets a fresh one. The first version copied for every pane and ran at 25 frames a second on my laptop with eight on screen.
 - **The films sit inside the glass.** They get the same turn as the pane, worked out with the same camera.
-- **It rests when you rest.** Nothing is drawn while nothing moves. If a device is slow, it draws fewer pixels, not fewer frames.
+- **It rests when you rest.** Nothing is drawn while nothing moves. If a device is slow, it tries fewer pixels, and goes back if that does not help.
 - **It works without any of this.** With no WebGL you get flat glass. With reduced motion, everything is simply in place.
 
 "Use it right here" swaps a film for the real project, running in the page.
