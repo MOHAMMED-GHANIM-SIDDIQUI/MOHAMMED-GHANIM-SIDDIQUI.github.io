@@ -1,6 +1,6 @@
 // One day, driven by the scroll. This file decides where every pane of glass is and
 // where the sun stands. glass.js draws them.
-import { CAMERA, createGlass, place, turn } from "./glass.js";
+import { CAMERA, createGlass, place, turn } from "./glass.js?2";
 import { piecesAfter, planCuts } from "./planner.js";
 
 const $ = (id) => document.getElementById(id);
@@ -227,17 +227,17 @@ function score(marks, c, along, fade, whole, m) {
 }
 
 /* ---------- drawing ---------- */
-let sum = 0, count = 0, earlier = 0, settled = false;
+let warm = false, sum = 0, count = 0, earlier = 0, settled = false;
 function pace(dt) {
-  if (settled || dt > 0.09) return;
+  if (settled || dt > 0.06 || last - born < 2500) return; // loading makes any device stutter, so do not judge it then
   sum += dt;
-  if (++count < 30) return;
+  if (++count < 45) return;
   const average = sum / count;
   sum = count = 0;
   if (earlier && average > earlier * 0.9) { tier--; settled = true; return measure(); } // fewer pixels did not help, so put them back
   earlier = 0;
   const now = Math.min(devicePixelRatio || 1, STEPS[tier]);
-  while (average > 0.0205 && tier < STEPS.length - 1) { if (Math.min(devicePixelRatio || 1, STEPS[++tier]) < now) { earlier = average; return measure(); } }
+  while (average > 0.0215 && tier < STEPS.length - 1) { if (Math.min(devicePixelRatio || 1, STEPS[++tier]) < now) { earlier = average; return measure(); } }
 }
 function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.1);
@@ -249,6 +249,11 @@ function frame(now) {
     const mid = scrollY + vh / 2;
     const seen = walls.filter((w) => w.at.y < scrollY + vh + pad && w.at.y + w.at.h > scrollY - pad).map((w) => ({ top: w.at.y - mid, bottom: w.at.y + w.at.h - mid, colour: w.colour, night: w.night }));
     const pictures = named && nameRect.y + nameRect.h > scrollY - pad ? [{ tex: named, rect: [nameRect.x - vw / 2, nameRect.y - mid, nameRect.x + nameRect.w - vw / 2, nameRect.y + nameRect.h - mid], fade: 1 }] : [];
+    if (!warm) { // use every shader once now, so none of them has to be prepared in the middle of a scroll
+      warm = true;
+      const p = { ...pane(pose(0, 0, 40, 40, 20), CLEAR) };
+      glass.draw({ walls: seen, sun, scroll: 0, pictures, panes: [p, { ...p, night: 1, glow: 1 }], marks: new Array(27).fill(0) });
+    }
     glass.draw({ walls: seen, sun, scroll: scrollY, pictures, panes, marks });
     canvas.style.transform = `translate3d(0,${scrollY - pad}px,0)`;
     if (!root.classList.contains("named")) root.classList.add("gl", "named");
