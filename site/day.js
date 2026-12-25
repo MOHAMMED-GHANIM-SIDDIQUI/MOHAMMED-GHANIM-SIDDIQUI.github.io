@@ -51,6 +51,7 @@ const shows = [...document.querySelectorAll(".show")].map((el, i) => ({
 const walls = [...document.querySelectorAll("[data-wall]")].map((el) => ({ el, colour: hex(el.dataset.wall), night: el.classList.contains("night") ? 1 : 0 }));
 const labels = [...document.querySelectorAll(".stage a")];
 const CLEAR = [0.80, 0.93, 0.89];
+const STEPS = [2, 1.25, 1, 0.8]; // device pixels for each CSS pixel, from best to fastest
 let vw = 1, vh = 1, pad = 0, dpr = 1, tier = 0, named = null, nameRect = null;
 const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 
@@ -71,8 +72,8 @@ function measure() {
   }
   plan().slots.forEach((s, i) => Object.assign(labels[i].style, { left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: `${s.w * 100}%`, height: `${s.h * 100}%` }));
   if (glass) {
-    pad = Math.round(vh * 0.16);
-    dpr = Math.min(devicePixelRatio || 1, [2, 1.5, 1.1, 0.85][tier]);
+    pad = Math.round(vh * 0.11);
+    dpr = Math.min(devicePixelRatio || 1, STEPS[tier]);
     canvas.style.height = `${vh + pad * 2}px`;
     glass.size(vw, vh + pad * 2, dpr);
     drawName();
@@ -226,7 +227,18 @@ function score(marks, c, along, fade, whole, m) {
 }
 
 /* ---------- drawing ---------- */
-let slow = 0;
+let sum = 0, count = 0, earlier = 0, settled = false;
+function pace(dt) {
+  if (settled || dt > 0.09) return;
+  sum += dt;
+  if (++count < 30) return;
+  const average = sum / count;
+  sum = count = 0;
+  if (earlier && average > earlier * 0.9) { tier--; settled = true; return measure(); } // fewer pixels did not help, so put them back
+  earlier = 0;
+  const now = Math.min(devicePixelRatio || 1, STEPS[tier]);
+  while (average > 0.0205 && tier < STEPS.length - 1) { if (Math.min(devicePixelRatio || 1, STEPS[++tier]) < now) { earlier = average; return measure(); } }
+}
 function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
@@ -241,7 +253,7 @@ function frame(now) {
     canvas.style.transform = `translate3d(0,${scrollY - pad}px,0)`;
     if (!root.classList.contains("named")) root.classList.add("gl", "named");
     // If a device cannot keep up, draw fewer pixels rather than fewer frames.
-    if (busy && !navigator.webdriver && dt > 0.034 && dt < 0.1) { if (++slow > 24 && tier < 3) { tier++; slow = 0; measure(); } } else slow = Math.max(0, slow - 0.5);
+    if (busy && !navigator.webdriver) pace(dt);
   }
   busy = moving;
   if (moving) requestAnimationFrame(frame);

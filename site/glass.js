@@ -153,10 +153,10 @@ export const place = (m, x, y, z, at) => [m[0] * x + m[3] * y + m[6] * z + at[0]
 export { CAMERA };
 
 export function createGlass(canvas) {
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance" });
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, depth: false, powerPreference: "high-performance" });
   if (!gl) return null;
-  let W = 1, H = 1, dpr = 1, samples = 4;
-  let prog, mesh, fbo;
+  let W = 1, H = 1, dpr = 1, pw = 1, ph = 1;
+  let prog, mesh, behind = null;
 
   function program(vs, fs) {
     const p = gl.createProgram();
@@ -200,33 +200,31 @@ export function createGlass(canvas) {
     gl.bindBuffer(gl.ARRAY_BUFFER, prog.mark.buf);
     [["aPos", 3, 0], ["aUv", 2, 12], ["aCol", 4, 20]].forEach(([n, size, off]) => { const at = prog.mark.a(n); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 36, off); });
     gl.bindVertexArray(null);
-    fbo = null;
+    behind = null;
     size(W, H, dpr);
   }
 
   function size(w, h, ratio) {
     W = w; H = h; dpr = ratio;
-    const pw = Math.max(1, Math.round(w * dpr)), ph = Math.max(1, Math.round(h * dpr));
+    pw = Math.max(1, Math.round(w * dpr));
+    ph = Math.max(1, Math.round(h * dpr));
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
-    if (fbo) { gl.deleteFramebuffer(fbo.draw); gl.deleteFramebuffer(fbo.copy); gl.deleteRenderbuffer(fbo.colour); gl.deleteTexture(fbo.tex); }
-    fbo = { draw: gl.createFramebuffer(), copy: gl.createFramebuffer(), colour: gl.createRenderbuffer(), tex: gl.createTexture(), w: pw, h: ph };
-    gl.bindRenderbuffer(gl.RENDERBUFFER, fbo.colour);
-    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(samples, gl.getParameter(gl.MAX_SAMPLES)), gl.RGBA8, pw, ph);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.draw);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, fbo.colour);
-    gl.bindTexture(gl.TEXTURE_2D, fbo.tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, pw, ph, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.copy);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fbo.tex, 0);
+    if (behind) gl.deleteTexture(behind);
+    behind = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, behind);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB8, pw, ph);
+    smooth();
   }
 
-  const copy = (x0 = 0, y0 = 0, x1 = fbo.w, y1 = fbo.h) => {
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo.draw);
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fbo.copy);
-    gl.blitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.draw);
-  };
+  // Keeps a copy of a part of the picture so far, for the glass to look at.
+  function copy([x0, y0, x1, y1]) {
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, behind);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x0, y0, x1 - x0, y1 - y0);
+  }
+  function smooth() {
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  }
   const use = (k) => { gl.useProgram(prog[k].p); gl.bindVertexArray(prog[k].vao); gl.uniform2f(prog[k].u.uView, W, H); if (prog[k].u.uCam) gl.uniform1f(prog[k].u.uCam, CAMERA); return prog[k].u; };
 
   function picture(source, old) {
@@ -234,16 +232,15 @@ export function createGlass(canvas) {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    smooth();
     return tex;
   }
 
   // scene: { walls: [{ top, bottom, colour, night }], sun: [x, y], scroll, pictures: [{ tex, rect, fade }], panes: [...], marks: Float32Array }
   // Everything is measured from the middle of the screen, with y going down.
   function draw(scene) {
-    if (gl.isContextLost() || !fbo) return;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.draw);
-    gl.viewport(0, 0, fbo.w, fbo.h);
+    if (gl.isContextLost()) return;
+    gl.viewport(0, 0, pw, ph);
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
     gl.clearColor(.04, .1, .11, 1);
@@ -294,34 +291,46 @@ export function createGlass(canvas) {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
-    // Each pane looks at a fresh copy of what is behind it, so one pane can be seen through another.
+    // The glass looks at a copy of what is behind it. Panes that do not cover each other share
+    // one copy, so eight panes side by side cost no more than one. A pane in front of another
+    // gets a fresh copy, so one can be seen through the other.
     gl.enable(gl.CULL_FACE);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const layers = [];
     for (const p of panes) {
       const box = bounds(p);
       if (!box) continue;
-      copy(...box);
+      const last = layers[layers.length - 1];
+      const covers = !last || last.some((q) => box[0] < q.box[2] && box[2] > q.box[0] && box[1] < q.box[3] && box[3] > q.box[1]);
+      if (covers) layers.push([]);
+      layers[layers.length - 1].push({ p, box });
+    }
+    for (const layer of layers) {
       u = use("pane");
-      gl.bindTexture(gl.TEXTURE_2D, fbo.tex);
-      gl.uniform2f(u.uPixels, fbo.w, fbo.h);
+      gl.uniform2f(u.uPixels, pw, ph);
       gl.uniform1f(u.uDpr, dpr);
-      gl.uniform2f(u.uSize, p.w, p.h);
-      gl.uniform1f(u.uThick, p.thick);
       gl.uniform1f(u.uRound, 7);
-      gl.uniformMatrix3fv(u.uTurn, false, p.turn);
-      gl.uniform3f(u.uAt, ...p.at);
-      gl.uniform3f(u.uTint, ...p.tint);
       gl.uniform3f(u.uSun, ...scene.sun, 1);
-      gl.uniform1f(u.uNight, p.night);
-      gl.uniform1f(u.uGlow, p.glow);
-      gl.uniform1f(u.uFade, p.fade ?? 1);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.cullFace(gl.FRONT);
-      gl.uniform1f(u.uInner, 1);
-      gl.drawElements(gl.TRIANGLES, mesh.count - mesh.caps, gl.UNSIGNED_SHORT, 0);
-      copy(...box);
-      gl.cullFace(gl.BACK);
-      gl.uniform1f(u.uInner, 0);
-      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+      for (const inner of [1, 0]) {
+        if (!inner) {
+          const pad = Math.ceil(90 * dpr), all = [Infinity, Infinity, -Infinity, -Infinity];
+          for (const { box } of layer) { all[0] = Math.min(all[0], box[0]); all[1] = Math.min(all[1], box[1]); all[2] = Math.max(all[2], box[2]); all[3] = Math.max(all[3], box[3]); }
+          copy([Math.max(0, all[0] - pad), Math.max(0, all[1] - pad), Math.min(pw, all[2] + pad), Math.min(ph, all[3] + pad)]);
+        }
+        gl.uniform1f(u.uInner, inner);
+        gl.cullFace(inner ? gl.FRONT : gl.BACK);
+        for (const { p } of layer) {
+          gl.uniform2f(u.uSize, p.w, p.h);
+          gl.uniform1f(u.uThick, p.thick);
+          gl.uniformMatrix3fv(u.uTurn, false, p.turn);
+          gl.uniform3f(u.uAt, ...p.at);
+          gl.uniform3f(u.uTint, ...p.tint);
+          gl.uniform1f(u.uNight, p.night);
+          gl.uniform1f(u.uGlow, p.glow);
+          gl.uniform1f(u.uFade, p.fade ?? 1);
+          gl.drawElements(gl.TRIANGLES, mesh.count - (inner ? mesh.caps : 0), gl.UNSIGNED_SHORT, 0);
+        }
+      }
     }
     gl.disable(gl.CULL_FACE);
 
@@ -333,13 +342,9 @@ export function createGlass(canvas) {
       gl.drawArrays(gl.TRIANGLES, 0, scene.marks.length / 9);
     }
     gl.bindVertexArray(null);
-    copy();
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo.copy);
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-    gl.blitFramebuffer(0, 0, fbo.w, fbo.h, 0, 0, fbo.w, fbo.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
   }
 
-  // The part of the screen a pane can touch, in device pixels, with room for bending.
+  // The part of the screen a pane covers, in device pixels.
   function bounds(p) {
     let [x0, y0, x1, y1] = [1e9, 1e9, -1e9, -1e9];
     for (const sx of [-.5, .5]) for (const sy of [-.5, .5]) {
@@ -348,14 +353,12 @@ export function createGlass(canvas) {
       const k = CAMERA / (CAMERA - z);
       x0 = Math.min(x0, x * k); x1 = Math.max(x1, x * k); y0 = Math.min(y0, y * k); y1 = Math.max(y1, y * k);
     }
-    const pad = 90;
-    const b = [(x0 - pad + W / 2) * dpr, (H / 2 - y1 - pad) * dpr, (x1 + pad + W / 2) * dpr, (H / 2 - y0 + pad) * dpr];
-    const c = [Math.max(0, Math.floor(b[0])), Math.max(0, Math.floor(b[1])), Math.min(fbo.w, Math.ceil(b[2])), Math.min(fbo.h, Math.ceil(b[3]))];
+    const c = [Math.max(0, Math.floor((x0 + W / 2) * dpr)), Math.max(0, Math.floor((H / 2 - y1) * dpr)), Math.min(pw, Math.ceil((x1 + W / 2) * dpr)), Math.min(ph, Math.ceil((H / 2 - y0) * dpr))];
     return c[2] <= c[0] || c[3] <= c[1] ? null : c;
   }
 
   canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
   canvas.addEventListener("webglcontextrestored", () => { setup(); canvas.dispatchEvent(new Event("ready")); });
   setup();
-  return { size, draw, picture, quality(n) { samples = n; size(W, H, dpr); } };
+  return { size, draw, picture };
 }
