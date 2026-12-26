@@ -1,0 +1,31 @@
+import { flatPile, startPile } from "./pile.js";
+import * as rooms from "./rooms.js";
+const $ = (id) => document.getElementById(id);
+
+// Each room wakes up a little before you reach it.
+const starts = { orders: rooms.orders, messages: rooms.messages, gate: rooms.gate, leads: rooms.leads, solar: rooms.solar, teaching: rooms.stack, practice: rooms.practice };
+const near = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { near.unobserve(e.target); Promise.resolve().then(starts[e.target.id]).catch(console.error); } }, { rootMargin: "60% 0px" });
+Object.keys(starts).forEach((id) => near.observe($(id)));
+
+// The small bar shows when you scroll back up, between the index and the last section.
+const jump = $("jump");
+let before = scrollY;
+addEventListener("scroll", () => {
+  const up = scrollY < before - 2, down = scrollY > before + 2;
+  if (!up && !down) return;
+  before = scrollY;
+  jump.classList.toggle("on", up && $("desk").getBoundingClientRect().bottom < innerHeight * 0.6 && $("contact").getBoundingClientRect().top > innerHeight * 0.7);
+}, { passive: true });
+
+// The blank sheet opens your own mail app, with your words already in it.
+$("blank").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const words = $("note").value.trim();
+  location.href = `mailto:mgs18112001@gmail.com?subject=${encodeURIComponent("What is on our pile")}&body=${encodeURIComponent(words ? `Hi Ghanim,\n\nEvery Monday we ${words}\n\n` : "Hi Ghanim,\n\n")}`;
+});
+
+const sizes = await (await fetch("sheets/size.json")).json();
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const pile = !calm && await startPile({ root: $("desk"), heap: $("heap"), canvas: $("sheets"), tag: $("tag"), slots: [...document.querySelectorAll(".slot")], sizes }).catch((e) => { console.error(e); return null; });
+if (!pile) { $("desk").classList.remove("live"); flatPile($("heap"), sizes); }
+if (location.search.includes("debug")) window.pile = pile;
