@@ -10,6 +10,10 @@ const starts = { orders: rooms.orders, messages: rooms.messages, gate: rooms.gat
 const near = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { near.unobserve(e.target); soon(() => Promise.resolve().then(starts[e.target.id]).catch(console.error)); } }, { rootMargin: "60% 0px" });
 Object.keys(starts).forEach((id) => near.observe($(id)));
 
+// The walkthrough of the marketing desk plays while it is on screen.
+const tour = $("tour");
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) new IntersectionObserver(([e]) => { e.isIntersecting ? tour.play().catch(() => {}) : tour.pause(); }, { threshold: 0.35 }).observe(tour);
+
 // The small bar shows when you scroll back up, between the index and the last section.
 const jump = $("jump");
 let before = scrollY;

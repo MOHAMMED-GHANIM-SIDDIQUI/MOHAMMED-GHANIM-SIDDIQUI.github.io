@@ -33,6 +33,10 @@ The rendering code is in [`js/sheets.js`](js/sheets.js), about 250 lines of WebG
 
 The wall shows 45 films, but the browser decodes only one small video that contains all of them in a grid. [`js/films.js`](js/films.js) places a button over each film, and selecting one opens the full version with sound. There are three grid layouts, for desktop, tablet and phone.
 
+## Marketing Desk
+
+The marketing desk is an internal tool, so the page shows a 22 second walkthrough made from its actual screens. The video plays only while it is on screen.
+
 ## Notes
 
 - If the device prefers reduced motion or does not support WebGL, the sheets are shown as static images.
