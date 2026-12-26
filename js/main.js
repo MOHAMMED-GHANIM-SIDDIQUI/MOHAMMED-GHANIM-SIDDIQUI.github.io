@@ -1,11 +1,12 @@
 import { flatPile, startPile } from "./pile.js";
 import * as rooms from "./rooms.js";
+import { films } from "./films.js";
 const $ = (id) => document.getElementById(id);
 
 const soon = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 500 }) : (f) => setTimeout(f, 1);
 
 // Each room wakes up a little before you reach it.
-const starts = { orders: rooms.orders, messages: rooms.messages, gate: rooms.gate, leads: rooms.leads, solar: rooms.solar, teaching: rooms.stack, practice: rooms.practice };
+const starts = { orders: rooms.orders, messages: rooms.messages, gate: rooms.gate, leads: rooms.leads, solar: rooms.solar, films, teaching: rooms.stack, practice: rooms.practice };
 const near = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { near.unobserve(e.target); soon(() => Promise.resolve().then(starts[e.target.id]).catch(console.error)); } }, { rootMargin: "60% 0px" });
 Object.keys(starts).forEach((id) => near.observe($(id)));
 

@@ -5,14 +5,14 @@ import { createSheets, CAMERA } from "./sheets.js";
 const RATIOS = [2, 1.5, 1.2, 1, 0.8];
 // Where each sheet lies: across, down, turn. First is at the bottom of the pile.
 const WIDE = {
-  film: [0.82, 0.27, 11], law: [0.56, 0.27, -9], leads: [0.32, 0.36, -13], churn: [0.4, 0.86, 7], plan: [0.75, 0.9, -8], dsa: [0.95, 0.77, 13], academy: [0.2, 0.3, 8],
-  price: [0.85, 0.62, 5], register: [0.25, 0.8, -6], photo: [0.93, 0.27, -12], meters: [0.63, 0.74, 16], lesson: [0.735, 0.4, -15], resume: [0.47, 0.62, 6], chat: [0.155, 0.68, -11], order: [0.585, 0.41, -4], sticky: [0.355, 0.5, 12],
+  law: [0.56, 0.27, -9], leads: [0.32, 0.36, -13], churn: [0.4, 0.86, 7], plan: [0.75, 0.9, -8], dsa: [0.95, 0.8, 13], academy: [0.2, 0.3, 8], lesson: [0.93, 0.45, 12],
+  price: [0.85, 0.7, 5], register: [0.25, 0.8, -6], photo: [0.94, 0.24, -10], meters: [0.63, 0.76, 16], resume: [0.47, 0.62, 6], film: [0.765, 0.42, 7], chat: [0.155, 0.68, -11], order: [0.565, 0.42, -5], sticky: [0.355, 0.5, 12],
 };
 const TALL = {
-  film: [0.76, 0.30, 11], law: [0.5, 0.34, -9], leads: [0.26, 0.35, -14], churn: [0.3, 0.85, 7], plan: [0.72, 0.89, -9], dsa: [0.9, 0.73, 13], academy: [0.1, 0.53, 8],
-  price: [0.84, 0.56, 6], register: [0.2, 0.75, -7], photo: [0.93, 0.37, -12], meters: [0.62, 0.73, 16], lesson: [0.68, 0.44, -14], resume: [0.44, 0.65, 7], chat: [0.12, 0.73, -9], order: [0.52, 0.49, -5], sticky: [0.32, 0.51, 13],
+  law: [0.5, 0.34, -9], leads: [0.26, 0.35, -14], churn: [0.3, 0.85, 7], plan: [0.72, 0.89, -9], dsa: [0.9, 0.75, 13], academy: [0.1, 0.53, 8], lesson: [0.94, 0.5, 12],
+  price: [0.86, 0.66, 6], register: [0.2, 0.75, -7], photo: [0.94, 0.33, -10], meters: [0.62, 0.75, 16], resume: [0.44, 0.65, 7], film: [0.735, 0.44, 7], chat: [0.12, 0.73, -9], order: [0.47, 0.5, -6], sticky: [0.28, 0.56, 13],
 };
-const TINT = { order: "#ffb3cb", chat: "#bfead0", register: "#f6f3e4", meters: "#ffd93b", price: "#cfe6ff", law: "#fbf6e6", sticky: "#ff8f5a", academy: "#0f6b46", film: "#e9e9ee", dsa: "#d9ecff" };
+const TINT = { order: "#ffb3cb", chat: "#bfead0", register: "#f6f3e4", meters: "#ffd93b", price: "#cfe6ff", law: "#fbf6e6", sticky: "#ff8f5a", academy: "#0f6b46", film: "#e9e4d6", dsa: "#d9ecff" };
 
 const FOLDED = { order: [0, 0.8], lesson: [1, 0], leads: [0, 0.7], resume: [0.9, 0], law: [0, 0.6], plan: [0, 0.9] };
 

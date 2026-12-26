@@ -290,18 +290,37 @@ export function stack() {
 /* Practice: the real dates, taken from the repository's history. */
 export async function practice() {
   const { from, days } = await (await fetch("data/practice.json")).json();
-  const canvas = $("days"), ctx = canvas.getContext("2d"), first = new Date(`${from}T00:00:00Z`), lead = (first.getUTCDay() + 6) % 7, weeks = Math.ceil((lead + days.length) / 7);
-  const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+  const canvas = $("days"), ctx = canvas.getContext("2d"), first = Date.parse(`${from}T00:00:00Z`), DAY = 864e5;
+  const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" "), years = [2024, 2025, 2026];
   function draw() {
-    const W = canvas.clientWidth, s = sharp(), cell = W / weeks, head = 34, H = head + cell * 7;
-    canvas.width = W * s; canvas.height = H * s; ctx.setTransform(s, 0, 0, s, 0, 0);
-    ctx.font = `600 ${Math.max(13, Math.min(17, cell * 0.95))}px Anek`; ctx.textBaseline = "top";
-    let said = -99;
-    days.forEach((n, i) => {
-      const k = i + lead, x = Math.floor(k / 7) * cell, y = head + (k % 7) * cell, d = new Date(first.getTime() + i * 864e5), g = Math.max(1, cell * 0.12);
-      if (d.getUTCDate() === 1 || i === 0) { const m = d.getUTCMonth(); if (x - said > 44) { ctx.fillStyle = "#1c2ba8"; ctx.fillText(m === 0 ? d.getUTCFullYear() : months[m], Math.ceil(x / cell) * cell, 4); said = x; } }
-      ctx.fillStyle = n ? (n > 3 ? "#0e1666" : n > 1 ? "#1c2ba8" : "#4a5bdc") : "rgba(28,43,168,.12)"; ctx.fillRect(x, y, cell - g, cell - g);
+    const W = canvas.clientWidth, s = sharp(), cell = W / 53.4, head = Math.max(26, cell * 1.25), gap = cell * 0.9, block = head + cell * 7 + gap, g = Math.max(1, cell * 0.11), missed = [];
+    canvas.style.height = `${block * 3 + cell * 0.2}px`;
+    canvas.width = W * s; canvas.height = (block * 3 + cell * 0.2) * s; ctx.setTransform(s, 0, 0, s, 0, 0); ctx.textBaseline = "alphabetic";
+    years.forEach((year, row) => {
+      const start = Date.UTC(year, 0, 1), lead = (new Date(start).getUTCDay() + 6) % 7, top = row * block + head, size = Math.max(15, Math.min(21, cell * 0.82));
+      const at = (t) => { const k = Math.round((t - start) / DAY) + lead; return [Math.floor(k / 7) * cell, top + (k % 7) * cell]; };
+      ctx.fillStyle = "#1c2ba8";
+      for (let m = 0; m < 12; m++) {
+        const t = Date.UTC(year, m, 1), last = first + (days.length - 1) * DAY;
+        if (t > last || Date.UTC(year, m + 1, 1) <= first) continue;
+        const [x] = at(t); ctx.font = `${m === 0 || (row === 0 && m === 4) ? 800 : 600} ${size}px Anek`; ctx.fillText(m === 0 || (row === 0 && m === 4) ? `${months[m]} ${year}` : months[m], x + (m ? cell : 0), top - size * 0.45);
+      }
+      days.forEach((n, i) => {
+        const t = first + i * DAY; if (new Date(t).getUTCFullYear() !== year) return;
+        const [x, y] = at(t);
+        ctx.fillStyle = n ? (n > 3 ? "#0e1666" : n > 1 ? "#1c2ba8" : "#4a5bdc") : "#fff"; ctx.fillRect(x, y, cell - g, cell - g);
+        if (!n) missed.push([x + (cell - g) / 2, y + (cell - g) / 2, i]);
+      });
     });
+    // A red pen goes round every missed day.
+    ctx.strokeStyle = "#d8301f"; ctx.lineWidth = Math.max(2, cell * 0.13); ctx.lineCap = "round";
+    for (const [x, y, i] of missed) {
+      ctx.beginPath();
+      for (let k = 0; k <= 26; k++) { const a = -2.2 + i + k / 26 * 6.9, r = cell * (0.92 + 0.012 * k + 0.05 * Math.sin(a * 2 + i)); ctx.lineTo(x + Math.cos(a) * r * 1.12, y + Math.sin(a) * r); }
+      ctx.stroke();
+    }
   }
-  new ResizeObserver(draw).observe(canvas); document.fonts.ready.then(draw);
+  let w = 0;
+  new ResizeObserver(() => { if (canvas.clientWidth !== w) { w = canvas.clientWidth; draw(); } }).observe(canvas); document.fonts.ready.then(draw);
+  const cal = canvas.parentElement; if (cal.scrollWidth > cal.clientWidth + 40) cal.scrollLeft = cal.scrollWidth * 0.4;
 }
