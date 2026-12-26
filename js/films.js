@@ -53,7 +53,7 @@ export function films() {
     const id = keys[at].dataset.film, n = Number(id.slice(1));
     film.src = `films/${id}.mp4`;
     $("film-name").textContent = keys[at].ariaLabel.replace("Play ", "");
-    $("film-series").textContent = id[0] === "t" ? `The Birkan Times, page ${n} of 25` : `Real 3D, reel ${n} of 20`;
+    $("film-series").textContent = id[0] === "t" ? `The Birkan Times, page ${n} of 25` : `3D reel ${n} of 20`;
     if (!player.open) { player.showModal(); all.pause(); }
     film.play().catch(() => {});
   }

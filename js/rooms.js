@@ -9,13 +9,13 @@ const press = (group, on) => group.forEach((b) => b.setAttribute("aria-pressed",
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 const sharp = () => Math.min(2, devicePixelRatio || 1);
 
-/* Orders: every value has to be found in the words it points at. */
+/* Orders: checks each value against its source text in the order. */
 export function orders() {
   const text = ["Saket showroom, urgent!!", "12mm clear, 900 x 2100, 4 pcs", "holes same as last time", "8mm frosted 600 x 1200, 2 nos", "for washroom", "table top 12mm extra clear", "5 ft by 3 ft i think", "need by 14th"];
   const base = [
     { glass: "12 mm clear", size: "900 × 2100", qty: "4", quote: "12mm clear, 900 x 2100, 4 pcs" },
     { glass: "8 mm frosted", size: "600 × 1200", qty: "2", quote: "8mm frosted 600 x 1200, 2 nos" },
-    { glass: "12 mm extra clear", size: "", qty: "", quote: "table top 12mm extra clear", ask: "The customer guessed the size and gave no quantity." },
+    { glass: "12 mm extra clear", size: "", qty: "", quote: "table top 12mm extra clear", ask: "The size is uncertain and the quantity is missing." },
   ];
   const lies = {
     none: base,
@@ -24,12 +24,12 @@ export function orders() {
     guess: [base[0], base[1], { ...base[2], size: "1524 × 914", qty: "1" }],
   };
   const whole = text.join("\n");
-  // The whole check. It never asks the AI whether it is sure.
+  // Compares every value with the source text.
   function check(row) {
-    if (!whole.includes(row.quote)) return { bad: "Not in the order", why: "Nobody wrote these words.", wrong: ["glass", "size", "qty"] };
+    if (!whole.includes(row.quote)) return { bad: "Not in the order", why: "This text does not appear in the order.", wrong: ["glass", "size", "qty"] };
     const there = row.quote.match(/\d+/g) ?? [];
     const wrong = ["glass", "size", "qty"].filter((k) => (row[k].match(/\d+/g) ?? []).some((n) => !there.includes(n)));
-    if (wrong.length) return { bad: "Made up", why: `There is no ${row[wrong[0]].match(/\d+/g).find((n) => !there.includes(n))} in the words it points at.`, wrong };
+    if (wrong.length) return { bad: "Does not match", why: `The number ${row[wrong[0]].match(/\d+/g).find((n) => !there.includes(n))} does not appear in the source text.`, wrong };
     if (!row.size || !row.qty) return { ask: "Ask the customer", why: row.ask };
     return { ok: "Found in the order" };
   }
@@ -45,7 +45,7 @@ export function orders() {
       const r = check(row), state = r.ok ? "ok" : r.bad ? "bad" : "ask";
       const li = make("li", { className: state, tabIndex: 0 },
         ...[["glass", row.glass], ["size", row.size || "Size?"], ["qty", row.qty ? `${row.qty} pcs` : "Quantity?"]].map(([k, v]) => make("b", { className: r.wrong?.includes(k) ? "no" : "", textContent: v })),
-        make("p", { textContent: r.ok ? `It points at: ${row.quote}` : r.why }));
+        make("p", { textContent: r.ok ? `Source: ${row.quote}` : r.why }));
       li.addEventListener("pointerenter", () => { if (me === run) point(row.quote, true); });
       li.addEventListener("focus", () => point(row.quote, true));
       li.addEventListener("pointerleave", () => point("", false)); li.addEventListener("blur", () => point("", false));
@@ -61,7 +61,7 @@ export function orders() {
   show("none");
 }
 
-/* Messages: a timeout is not an answer. */
+/* Messages: what happens when a send times out. */
 export function messages() {
   const people = [
     { name: "Ravi", got: true, angry: "Why did I get this twice?" },
@@ -75,13 +75,13 @@ export function messages() {
   async function turn() {
     const p = people[at];
     who.textContent = p.name; chat.replaceChildren();
-    again.disabled = hold.disabled = true; again.hidden = hold.hidden = false; again.textContent = "Send again"; hold.textContent = "Hold and check";
+    again.disabled = hold.disabled = true; again.hidden = hold.hidden = false; again.textContent = "Send again"; hold.textContent = "Check first";
     ask.textContent = `Sending to ${p.name}…`;
     await wait(700);
     if (p.got) bubble(said, true);
     else chat.append(make("i", { textContent: `Nothing on ${p.name}’s phone yet` }));
     chat.classList.add("fog");
-    ask.textContent = `The send to ${p.name} timed out. Did it arrive?`;
+    ask.textContent = `The message to ${p.name} timed out. What would you do?`;
     again.disabled = hold.disabled = false;
   }
   async function choose(resend) {
@@ -92,15 +92,15 @@ export function messages() {
     if (resend) {
       if (!p.got) chat.replaceChildren();
       bubble(said, true); await wait(500);
-      if (p.got) { twice += 1; bubble(p.angry, false); line = [`${p.name} got it twice`, "bad"]; } else { bubble("Yes, 3 windows please", false); line = [`${p.name} got it once. That was luck`, "luck"]; }
-    } else if (p.got) line = [`${p.name} already had it. Nothing to send`, "ok"];
-    else { chat.replaceChildren(); bubble(said, true); await wait(500); bubble("Yes, 3 windows please", false); line = [`${p.name} did not have it, so it goes out once`, "ok"]; }
+      if (p.got) { twice += 1; bubble(p.angry, false); line = [`${p.name} received it twice`, "bad"]; } else { bubble("Yes, 3 windows please", false); line = [`${p.name} received it once, but only by chance`, "luck"]; }
+    } else if (p.got) line = [`${p.name} had already received it, so nothing was sent`, "ok"];
+    else { chat.replaceChildren(); bubble(said, true); await wait(500); bubble("Yes, 3 windows please", false); line = [`${p.name} had not received it, so it was sent once`, "ok"]; }
     tally.append(make("li", { textContent: line[0], className: line[1] }));
     at += 1; await wait(1500);
     if (at < people.length) return turn();
     over = true;
-    ask.textContent = twice ? `You messaged ${twice === 1 ? "one customer" : `${twice} customers`} twice. The sender guard would have messaged nobody twice, because it never guesses.` : "Nobody was messaged twice. That is all the sender guard does: it never guesses.";
-    hold.hidden = true; again.disabled = false; again.textContent = "Play again";
+    ask.textContent = twice ? `${twice === 1 ? "One customer" : `${twice} customers`} received the message twice. The sender guard avoids this by holding unclear sends for a person to check.` : "No one received a duplicate. The sender guard works the same way: unclear sends are held for a person to check.";
+    hold.hidden = true; again.disabled = false; again.textContent = "Start again";
   }
   again.addEventListener("click", () => choose(true)); hold.addEventListener("click", () => choose(false));
   turn();
@@ -128,7 +128,7 @@ export function gate() {
   const row = (e, saved) => make("li", { className: saved ? "" : "held" }, make("span", { textContent: time(e.at) }), make("b", { textContent: names[+e.workerId.slice(1)] }), make("span", { textContent: e.direction === "in" ? "in" : "out" }), make("i", { textContent: saved ? "in the register" : "on the phone" }));
   function paint() {
     const saved = ledger.events(), waiting = box.waiting().filter((w) => !saved.some((e) => e.workerId === w.workerId && e.at === w.at));
-    counts.replaceChildren(make("span", {}, make("b", { textContent: saved.length }), " in the register"), make("span", {}, make("b", { textContent: waiting.length }), " waiting on the phone"), make("span", {}, make("b", { textContent: repeats }), " repeats ignored"));
+    counts.replaceChildren(make("span", {}, make("b", { textContent: saved.length }), " saved to the register"), make("span", {}, make("b", { textContent: waiting.length }), " waiting on the phone"), make("span", {}, make("b", { textContent: repeats }), " duplicates ignored"));
     log.replaceChildren(...[...waiting.map((e) => [e, false]), ...saved.map((e) => [e, true])].sort((a, b) => b[0].at - a[0].at).slice(0, 9).map(([e, s]) => row(e, s)));
   }
   const pump = async () => { for (let i = 0; i < 9 && signal && box.waiting().length; i++) { await box.flush(); await wait(220); } };
@@ -142,7 +142,7 @@ export function gate() {
   });
   button.addEventListener("click", () => {
     signal = !signal; button.setAttribute("aria-checked", String(signal));
-    $("sigword").textContent = signal ? "Signal is on" : "No signal"; $("sigdo").textContent = signal ? "Cut it" : "Bring it back";
+    $("sigword").textContent = signal ? "Signal on" : "Signal off"; $("sigdo").textContent = signal ? "Turn off" : "Turn on";
     if (signal) { lose = box.waiting().length ? 1 : 0; pump(); }
   });
   (async () => { for (const i of [0, 1, 4]) { $("names").children[i].click(); await wait(500); } })();
@@ -167,7 +167,7 @@ export function leads() {
     const { x, y, w, h } = box, out = [0, 1, 2].map(() => new Float32Array(N * 2)), narrow = w < 700;
     let next = fill(x, y, w, h, N);
     for (let i = 0; i < N; i++) out[0].set(next(), i * 2);
-    // The missed ones step out to the side, spaced so you can see each of them.
+    // Missed leads move to the side, spaced so each one is visible.
     const side = narrow ? { a: [x, y, w, h * 0.54], b: [x, y + h * 0.7, w, h * 0.3] } : { a: [x, y, w * 0.6, h], b: [x + w * 0.66, y, w * 0.34, h] };
     const rest = fill(...side.a, N - all), out1 = fill(...side.b, all);
     for (let i = 0; i < N; i++) out[1].set(missed[i] ? out1() : rest(), i * 2);
@@ -224,12 +224,12 @@ export function leads() {
   buttons.forEach((b) => b.addEventListener("click", () => { press(buttons, b); touched = true; sort(+b.dataset.sort); }));
   let touched = false;
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (!seen) { if (frame) cancelAnimationFrame(frame); frame = 0; t = 1; } }).observe(canvas);
-  // They step out on their own once, when the dots are well in view.
+  // Runs once automatically when the chart is in view.
   const once = new IntersectionObserver(([e]) => { if (e.isIntersecting) { once.disconnect(); setTimeout(() => { if (!touched) { press(buttons, buttons[1]); sort(1); } }, 900); } }, { threshold: 0.6 });
   once.observe(marks);
 }
 
-/* Solar: the same readings, once with holes and once with zeros. */
+/* Solar: the same readings with gaps kept, or counted as zero. */
 export async function solar() {
   const data = await (await fetch("data/solar.json")).json();
   const canvas = $("roofs"), ctx = canvas.getContext("2d"), send = $("send"), buttons = [...document.querySelectorAll("[data-zero]")];
@@ -252,7 +252,7 @@ export async function solar() {
   }
   function say() {
     const four = (goal ? data.wrong : data.right).slice(0, 4).map((id) => byId.get(id)), real = four.filter((p) => p.truth).length;
-    send.replaceChildren(make("b", { textContent: "Send a technician to" }), ...four.map((p) => make("span", { className: p.truth ? "" : "waste" }, make("b", { textContent: p.id }), ` ${p.truth ?? "Nothing wrong with it"}`)), make("em", { textContent: real === 4 ? "All four are really broken." : `${real === 0 ? "None" : real === 1 ? "Only one" : `Only ${real}`} of the four is broken.`.replace("None of the four is broken", "All four roofs are healthy") }));
+    send.replaceChildren(make("b", { textContent: "Plants to inspect" }), ...four.map((p) => make("span", { className: p.truth ? "" : "waste" }, make("b", { textContent: p.id }), ` ${p.truth ?? "No fault"}`)), make("em", { textContent: real === 4 ? "All four have a real fault." : real === 0 ? "None of these plants has a fault." : `Only ${real} of the four ${real === 1 ? "has" : "have"} a real fault.` }));
   }
   function step(now) { const t = Math.min(1, (now - began) / (still ? 1 : 1300)); mix = start + (goal - start) * t; draw(); if (t < 1) requestAnimationFrame(step); }
   buttons.forEach((b) => b.addEventListener("click", () => { press(buttons, b); start = mix; goal = +b.dataset.zero; began = performance.now(); say(); requestAnimationFrame(step); }));
@@ -312,7 +312,7 @@ export async function practice() {
         if (!n) missed.push([x + (cell - g) / 2, y + (cell - g) / 2, i]);
       });
     });
-    // A red pen goes round every missed day.
+    // Circle the missed days in red.
     ctx.strokeStyle = "#d8301f"; ctx.lineWidth = Math.max(2, cell * 0.13); ctx.lineCap = "round";
     for (const [x, y, i] of missed) {
       ctx.beginPath();

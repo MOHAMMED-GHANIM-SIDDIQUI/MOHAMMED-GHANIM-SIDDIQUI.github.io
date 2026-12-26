@@ -20,11 +20,11 @@ addEventListener("scroll", () => {
   jump.classList.toggle("on", up && $("desk").getBoundingClientRect().bottom < innerHeight * 0.6 && $("contact").getBoundingClientRect().top > innerHeight * 0.7);
 }, { passive: true });
 
-// The blank sheet opens your own mail app, with your words already in it.
+// The contact form opens the visitor's mail app with their message filled in.
 $("blank").addEventListener("submit", (e) => {
   e.preventDefault();
   const words = $("note").value.trim();
-  location.href = `mailto:mgs18112001@gmail.com?subject=${encodeURIComponent("What is on our pile")}&body=${encodeURIComponent(words ? `Hi Ghanim,\n\nEvery Monday we ${words}\n\n` : "Hi Ghanim,\n\n")}`;
+  location.href = `mailto:mgs18112001@gmail.com?subject=${encodeURIComponent("Message from your portfolio")}&body=${encodeURIComponent(words ? `${words}\n\n` : "Hi Ghanim,\n\n")}`;
 });
 
 const sizes = await (await fetch("sheets/size.json")).json();
