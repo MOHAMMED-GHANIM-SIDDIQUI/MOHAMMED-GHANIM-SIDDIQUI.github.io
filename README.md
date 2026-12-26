@@ -4,7 +4,7 @@
 
 **[Open it](https://mohammed-ghanim-siddiqui.github.io/)**
 
-My job is taking manual work off people's desks, so the page starts with a pile of it: an order slip, an attendance register, a printout of leads, a learner's homework. Pick sheets up and throw them. Scroll, and each one flies to its own place in the index. Five of the projects can be used right on the page.
+My job is taking manual work off people's desks, so the page starts with a pile of it: an order slip, an attendance register, a printout of leads, a learner's homework. Pick sheets up and throw them. Scroll, and each one flies to its own place in the index. Five of the projects can be used right on the page, and 45 films can be watched.
 
 There is no framework, no build step in the browser and no library. The whole page is HTML, CSS and a few JavaScript modules.
 
@@ -28,6 +28,10 @@ Everything is in [`js/sheets.js`](js/sheets.js), about 250 lines of WebGL2.
 | Gate | The real [gate-ledger](https://github.com/MOHAMMED-GHANIM-SIDDIQUI/gate-ledger) modules, with a switch that cuts the signal |
 | Leads | 60,000 points on the graphics card |
 | Solar | The same readings drawn with holes, then with zeros |
+
+## The film wall
+
+Forty-five films play at once, but the browser decodes one small video that holds them all in a grid. [`js/films.js`](js/films.js) lays 45 real buttons over it. Pointing at one copies its square onto a canvas, and picking one opens the full film with sound. There are three grids, for wide screens, tablets and phones, and the stylesheet picks one.
 
 ## Good to know
 
