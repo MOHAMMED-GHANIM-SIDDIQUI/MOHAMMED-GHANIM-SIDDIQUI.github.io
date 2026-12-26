@@ -1,45 +1,39 @@
-<a href="https://mohammed-ghanim-siddiqui.github.io/"><img src="media/readme.webp" width="100%" alt="The top of the page: a thick sheet of glass floats in front of the name Mohammed Ghanim Siddiqui and bends its letters"></a>
+<a href="https://mohammed-ghanim-siddiqui.github.io/"><img src="media/readme.webp" width="100%" alt="Sixteen sheets of paper fall into a pile, one is picked up and thrown, then all of them fly into a sorted index"></a>
 
-My portfolio. One day at a glass factory, told through the software I built for it.
+# My portfolio: a pile of work, sorted
 
-**[Open the page](https://mohammed-ghanim-siddiqui.github.io/)**
+**[Open it](https://mohammed-ghanim-siddiqui.github.io/)**
 
-| The sheet is cut into eight projects | At night they come back together |
+My job is taking manual work off people's desks, so the page starts with a pile of it: an order slip, an attendance register, a printout of leads, a learner's homework. Pick sheets up and throw them. Scroll, and each one flies to its own place in the index. Five of the projects can be used right on the page.
+
+There is no framework, no build step in the browser and no library. The whole page is HTML, CSS and a few JavaScript modules.
+
+## How the paper works
+
+Everything is in [`js/sheets.js`](js/sheets.js), about 250 lines of WebGL2.
+
+1. **The page is the desk.** One unit is one CSS pixel. The canvas is see-through and paints only the sheets and their shadows, so every word on the page stays real text.
+2. **Paper bends but never stretches.** The vertex shader rolls the sheet around a cylinder, once for the whole sheet and once for the corner that curls.
+3. **Shadows get softer with height.** A first pass draws how high the paper is, as seen from the light. The blur then depends on the gap between a sheet and whatever is under it.
+4. **Paper never pokes through paper.** Each sheet gets its own slice of the depth range, in pile order.
+
+[`js/pile.js`](js/pile.js) moves them: springs, wind from a passing pointer, throwing, and the flight that follows your scroll. When nothing moves, nothing is drawn.
+
+## The rooms
+
+| Room | What runs there |
 | --- | --- |
-| <img src="media/readme-cut.webp" width="100%" alt="Eight panes of tinted glass, one for each project"> | <img src="media/readme-end.webp" width="100%" alt="The same panes as a lit window, with contact details in the largest one"> |
+| Orders | A check that finds every value in the words it points at |
+| Messages | A small game about what a timeout does not tell you |
+| Gate | The real [gate-ledger](https://github.com/MOHAMMED-GHANIM-SIDDIQUI/gate-ledger) modules, with a switch that cuts the signal |
+| Leads | 60,000 points on the graphics card |
+| Solar | The same readings drawn with holes, then with zeros |
 
-## How it works
+## Good to know
 
-The page is a wall, and the glass floats in front of it. There are no libraries and no build step for the browser. Everything is in `site/`:
+- If your device asks for less motion, or has no WebGL, you get the same pile as plain pictures.
+- Slow frames make the canvas lower its own resolution.
+- The factory's code and data are private. The demos here are fresh versions with made-up data. They were written by AI coding agents under my direction.
+- The typeface is [Anek](https://github.com/EkType/Anek) by Ek Type in Mumbai, and the handwriting is [Kalam](https://github.com/itfoundry/kalam) by Indian Type Foundry. Both use the SIL Open Font License.
 
-| File | What it does |
-| --- | --- |
-| [`glass.js`](site/glass.js) | Draws the glass with WebGL2: bending, tint, green edges, reflections, and the coloured light each pane throws on the wall |
-| [`day.js`](site/day.js) | Decides where every pane and the sun are for each point of the scroll |
-| [`planner.js`](site/planner.js) | The cutting planner from [glass-cut-planner](https://github.com/MOHAMMED-GHANIM-SIDDIQUI/glass-cut-planner). It really works out how the opening sheet is cut |
-
-```mermaid
-flowchart LR
-    A[Scroll position] --> B[Pose of each pane]
-    B --> C[Wall colours and the big name]
-    C --> D[Tinted light on the wall]
-    D --> E[Glass, looking at everything behind it]
-    E --> F[One picture, moved with the page]
-```
-
-A few things that took some thought:
-
-- **Glass and text never drift apart.** A fixed canvas always lags one frame behind the scroll. This one sits inside the page, taller than the screen, and is moved along with it.
-- **A pane can be seen through another pane.** The glass looks at a copy of what is behind it. Panes side by side share one copy, and a pane in front of another gets a fresh one. The first version copied for every pane and ran at 25 frames a second on my laptop with eight on screen.
-- **The films sit inside the glass.** They get the same turn as the pane, worked out with the same camera.
-- **It rests when you rest.** Nothing is drawn while nothing moves. If a device is slow, it tries fewer pixels, and goes back if that does not help.
-- **It works without any of this.** With no WebGL you get flat glass. With reduced motion, everything is simply in place.
-
-"Use it right here" swaps a film for the real project, running in the page.
-
-## Honest notes
-
-- The factory's own tools are private. The eight projects are fresh, smaller versions with made-up data.
-- I built this by directing AI coding agents, and tested it on wide, laptop, tablet and phone sizes, with and without 3D.
-
-The typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), under the [Open Font License](site/archivo-LICENSE.txt). The code is under the MIT licence.
+To run it, serve the folder: `python3 -m http.server`, then open `localhost:8000`.
